@@ -1,0 +1,37 @@
+SOL-DADOS — app instalable para Android y iPhone
+=================================================
+
+Esta carpeta es el juego listo para publicarse como "app web" (PWA).
+Una vez publicada, se comparte con un enlace, se juega al tiro en cualquier
+celular, se puede instalar con ícono propio y después funciona sin internet.
+
+1) PUBLICAR LA CARPETA (una sola vez, mejor desde un computador)
+   Súbela completa, tal cual, a un hosting gratuito con https, por ejemplo:
+   - Netlify (cuenta gratis): crea un sitio con subida manual y arrastra
+     la carpeta "Sol-Dados".
+   - GitHub Pages (cuenta gratis): crea un repositorio, sube estos archivos
+     y activa Pages.
+   Al terminar te dan un enlace que empieza con https://
+
+2) COMPARTIR
+   Manda ese enlace por WhatsApp. Al tocarlo, el juego se abre y se puede
+   jugar de inmediato.
+
+3) INSTALAR EN EL CELULAR (opcional, para tener el ícono)
+   - Android (Chrome): menú ⋮ → "Instalar app" o "Agregar a pantalla principal".
+   - iPhone (Safari): botón Compartir → "Agregar a pantalla de inicio"
+     (deja activado "Abrir como app web").
+   Desde el ícono se abre a pantalla completa y, después de abrirlo una vez
+   con internet, funciona sin conexión.
+
+4) APK SOLO PARA ANDROID (opcional)
+   Con el enlace del paso 1, entra a pwabuilder.com, pega el enlace y genera
+   el paquete de Android. El archivo .apk se puede mandar por WhatsApp; al
+   abrirlo, el teléfono pedirá permiso para instalar apps de fuentes
+   desconocidas. En iPhone no existe un archivo equivalente.
+
+Archivos:
+  index.html               el juego (todo incluido: caras, texturas, sonidos)
+  manifest.webmanifest     nombre, ícono y pantalla completa de la app
+  sw.js                    guarda el juego en el teléfono para jugar sin internet
+  icon-*.png, apple-touch-icon.png   íconos
