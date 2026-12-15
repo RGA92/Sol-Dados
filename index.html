@@ -154,7 +154,7 @@ input[type=range]{width:190px;height:32px;accent-color:var(--red)}
     <div class="stats" id="pst"></div>
     <button class="go" id="resume">Continuar</button>
     <div class="row"><label for="sens">Sensibilidad</label><input type="range" id="sens" min="2" max="12" step="0.5" value="5.5"></div>
-    <div><button class="alt" id="snd">Sonido: sí</button><button class="alt" id="restart">Reiniciar nivel</button><button class="alt" id="chg1">Cambiar soldado</button></div>
+    <div><button class="alt" id="snd">Sonido: sí</button><button class="alt" id="mus">Música: sí</button><button class="alt" id="restart">Reiniciar nivel</button><button class="alt" id="chg1">Cambiar soldado</button></div>
   </div>
 </div>
 <div class="scr" id="end" hidden>
@@ -573,6 +573,22 @@ function audioInit(){
   if(AC){if(AC.state==='suspended')AC.resume().catch(()=>{});return}
   try{AC=new (window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.gain.value=.55;MG.connect(AC.destination);NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}catch(e){AC=null}
 }
+/* banda sonora: moderada en los menús, moderada-baja durante la partida */
+let MUS=null,MUSG=null;
+function musicInit(){
+  if(MUS||!AC)return;
+  try{G.musOff=localStorage.getItem('soldados.mus')==='0'}catch(e){}
+  MUS=new Audio('musica.mp3');MUS.loop=true;MUS.preload='auto';MUS.setAttribute('playsinline','');
+  try{const src=AC.createMediaElementSource(MUS);MUSG=AC.createGain();MUSG.gain.value=0;src.connect(MUSG);MUSG.connect(AC.destination)}catch(e){MUSG=null;MUS.volume=0}
+  $('mus').textContent='Música: '+(G.musOff?'no':'sí');
+}
+function musicLevel(){
+  if(!AC)return;musicInit();if(!MUS)return;
+  const v=(G.muted||G.musOff)?0:(G.state==='play'||G.state==='dead')?.2:.42;
+  if(MUSG)MUSG.gain.setTargetAtTime(v,AC.currentTime,.35);else MUS.volume=v;
+  if(v>0&&MUS.paused&&!document.hidden){const pr=MUS.play();if(pr&&pr.catch)pr.catch(()=>{})}
+  else if(v===0&&!MUS.paused)MUS.pause();
+}
 function out(x,y){
   let vol=1,pan=0;
   if(x!==undefined&&P){const dx=x-P.x,dy=y-P.y,d=Math.hypot(dx,dy)||1;vol=1/(1+d*.22);pan=Math.max(-1,Math.min(1,(-dx*Math.sin(P.a)+dy*Math.cos(P.a))/d))*.8}
@@ -823,7 +839,7 @@ function measureBar(){const b=$('bar').getBoundingClientRect().height;BARH=b?(b+
 const mmss=t=>{const s=Math.floor(t);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 function stats(){return `<div><b>${P.kills}/${EN.length}</b><span>Bajas</span></div><div><b>${P.items}/${IT.length}</b><span>Objetos</span></div><div><b>${mmss(P.t)}</b><span>Tiempo</span></div>`}
 const NPOOL=Array.from({length:12},()=>{const d=document.createElement('div');d.className='nm';$('names').appendChild(d);return d});
-function show(id){for(const s of ['title','select','pause','end'])$(s).hidden=s!==id;document.body.classList.toggle('playing',G.state==='play'||G.state==='dead');measureBar()}
+function show(id){for(const s of ['title','select','pause','end'])$(s).hidden=s!==id;document.body.classList.toggle('playing',G.state==='play'||G.state==='dead');measureBar();musicLevel()}
 const roster=$('roster');
 roster.innerHTML=names.map((_,i)=>`<button class="card2" data-i="${i}" aria-label="Elegir Sol-Dado ${i+1}"><canvas width="200" height="300"></canvas><span></span></button>`).join('');
 const cards=[...roster.children];
@@ -842,7 +858,8 @@ function showEnd(win){$('et').textContent=win?'Nivel completado':'Has muerto';$(
 $('play').onclick=openSelect;$('go').onclick=start;$('again').onclick=start;$('restart').onclick=start;$('resume').onclick=resume;
 $('chg1').onclick=openSelect;$('chg2').onclick=openSelect;
 $('pz').addEventListener('pointerdown',e=>e.stopPropagation());$('pz').onclick=pause;
-$('snd').onclick=()=>{G.muted=!G.muted;$('snd').textContent='Sonido: '+(G.muted?'no':'sí')};
+$('snd').onclick=()=>{G.muted=!G.muted;$('snd').textContent='Sonido: '+(G.muted?'no':'sí');musicLevel()};
+$('mus').onclick=()=>{G.musOff=!G.musOff;$('mus').textContent='Música: '+(G.musOff?'no':'sí');try{localStorage.setItem('soldados.mus',G.musOff?'0':'1')}catch(e){}musicLevel()};
 const sensEl=$('sens');
 try{const v=localStorage.getItem('condena.sens');if(v)sensEl.value=v}catch(e){}
 G.sens=sensEl.value/1000;
@@ -881,14 +898,14 @@ const fireUp=e=>{if(e.pointerId===IN.fire){IN.fire=null;fireB.classList.remove('
 fireB.addEventListener('pointerup',fireUp);fireB.addEventListener('pointercancel',fireUp);
 for(const el of [pad,fireB])el.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerlockchange',()=>{const l=!!document.pointerLockElement;if(!l&&G.locked&&G.state==='play')pause();G.locked=l});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();if(MUS)MUS.pause()}else musicLevel()});
 addEventListener('resize',resize);
 
 /* ---------- bucle ---------- */
 let last=performance.now();
 function frame(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;step(dt);render();if(G.state==='select')drawBig();requestAnimationFrame(frame)}
 parse();resize();show('title');requestAnimationFrame(frame);
-window.__soldados={get sel(){return sel},G,get P(){return P},get EN(){return EN},get DL(){return DL},K,IN};
+window.__soldados={get MUS(){return MUS},get MUSG(){return MUSG},get sel(){return sel},G,get P(){return P},get EN(){return EN},get DL(){return DL},K,IN};
 }
 </script>
 <script>

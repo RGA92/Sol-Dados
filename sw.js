@@ -1,5 +1,5 @@
 // Sol-Dados: guarda el juego en el teléfono para poder jugar sin internet.
-const VERSION = 'sol-dados-v1';
+const VERSION = 'sol-dados-v2';
 const APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -13,6 +13,39 @@ self.addEventListener('activate', e => {
       .then(() => self.clients.claim())
   );
 });
+
+// La música se guarda completa la primera vez y después se entrega por partes,
+// como la piden los reproductores de audio (también sin conexión).
+async function music(req) {
+  const c = await caches.open(VERSION);
+  let res = await c.match(req.url);
+  if (!res) {
+    try {
+      res = await fetch(req.url);
+      if (res.status === 200) await c.put(req.url, res.clone());
+    } catch (err) {
+      return Response.error();
+    }
+  }
+  const range = req.headers.get('range');
+  if (!range || res.status !== 200) return res;
+  const buf = await res.arrayBuffer();
+  const m = /bytes=(\d*)-(\d*)/.exec(range) || [];
+  const size = buf.byteLength;
+  let start = m[1] ? parseInt(m[1], 10) : 0;
+  let end = m[2] ? Math.min(parseInt(m[2], 10), size - 1) : size - 1;
+  if (!m[1] && m[2]) { start = Math.max(0, size - parseInt(m[2], 10)); end = size - 1; }
+  return new Response(buf.slice(start, end + 1), {
+    status: 206,
+    statusText: 'Partial Content',
+    headers: {
+      'Content-Type': 'audio/mpeg',
+      'Content-Range': `bytes ${start}-${end}/${size}`,
+      'Content-Length': String(end - start + 1),
+      'Accept-Ranges': 'bytes'
+    }
+  });
+}
 
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -28,10 +61,11 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
+  if (url.pathname.endsWith('.mp3')) { e.respondWith(music(req)); return; }
   // El juego: primero intenta la red (para recibir actualizaciones) y si no hay, usa la copia guardada.
   e.respondWith(
     fetch(req)
-      .then(r => { if (r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(req, copy)); } return r; })
+      .then(r => { if (r.status === 200) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(req, copy)); } return r; })
       .catch(() => caches.match(req).then(hit => hit || caches.match('./index.html')))
   );
 });
