@@ -1,5 +1,5 @@
 // Sol-Dados: guarda el juego en el teléfono para poder jugar sin internet.
-const VERSION = 'sol-dados-v2';
+const VERSION = 'sol-dados-v3';
 const APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -21,7 +21,7 @@ async function music(req) {
   let res = await c.match(req.url);
   if (!res) {
     try {
-      res = await fetch(req.url);
+      res = await fetch(req.url, { cache: 'no-cache' });
       if (res.status === 200) await c.put(req.url, res.clone());
     } catch (err) {
       return Response.error();
