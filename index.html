@@ -50,6 +50,12 @@ body.playing.touch #tc{display:block}
 #hpc.low b{animation:blink .6s steps(2) infinite}
 @keyframes blink{50%{opacity:.25}}
 #pz{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,230,200,.3);background:rgba(0,0,0,.4);pointer-events:auto;display:grid;place-items:center;padding:0}
+#mic{position:absolute;top:8px;left:calc(50% - 54px);transform:translateX(-50%);width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,230,200,.3);background:rgba(0,0,0,.4);pointer-events:auto;display:grid;place-items:center;padding:0}
+#mic.on{border-color:#8ef08e}#mic.on .sl{display:none}#mic.muted{border-color:#ff6a5a}#mic.talk{box-shadow:0 0 0 4px rgba(142,240,142,.55)}
+body:not(.mpmode) #mic,body:not(.mpmode) #talk{display:none}
+#talk{position:absolute;top:44px;left:14px;font-weight:700;font-size:13px;color:#8ef08e;text-shadow:1px 1px 0 #000}
+.nm.talk{color:#8ef08e;border:1px solid rgba(142,240,142,.7)}
+#ltalk{color:#8ef08e}
 #msg{position:absolute;top:104px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:6px 14px;border-radius:4px;font-size:14px;font-weight:700;opacity:0;transition:opacity .3s;white-space:nowrap}
 #msg.on{opacity:1}
 #names{position:absolute;inset:0;overflow:hidden}
@@ -67,6 +73,8 @@ body.playing.touch #tc{display:block}
     <canvas id="face" width="128" height="128" aria-label="Tu cara"></canvas>
     <div class="cell big"><b id="am">12</b><span>Cartuchos</span></div>
   </div>
+  <button id="mic" class="off" aria-label="Activar micrófono"><svg width="18" height="22" viewBox="0 0 18 22" aria-hidden="true"><rect x="5" y="1" width="8" height="13" rx="4" fill="#f3e6cf"/><path d="M2 10a7 7 0 0 0 14 0M9 17v4" stroke="#f3e6cf" stroke-width="2" fill="none" stroke-linecap="round"/><path class="sl" d="M2 2l14 18" stroke="#ff6a5a" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  <div id="talk"></div>
   <button id="pz" aria-label="Pausa"><svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><rect x="1" y="1" width="5" height="16" fill="#f3e6cf"/><rect x="10" y="1" width="5" height="16" fill="#f3e6cf"/></svg></button>
   <div id="msg"></div>
   <div id="names"></div>
@@ -156,6 +164,7 @@ input[type=range]{width:190px;height:32px;accent-color:var(--red)}
     <h2 class="big">Pausa</h2>
     <div class="stats" id="pst"></div>
     <button class="go" id="resume">Continuar</button>
+    <div class="row mp-only"><label for="vvol">Volumen de voces</label><input type="range" id="vvol" min="0" max="1" step="0.05" value="1"></div>
     <div class="row"><label for="sens">Sensibilidad</label><input type="range" id="sens" min="2" max="12" step="0.5" value="5.5"></div>
     <div><button class="alt" id="snd">Sonido: sí</button><button class="alt" id="mus">Música: sí</button><button class="alt sp-only" id="restart">Reiniciar nivel</button><button class="alt sp-only" id="chg1">Cambiar soldado</button><button class="alt mp-only" id="mpquit">Salir de la partida</button></div>
   </div>
@@ -205,6 +214,9 @@ a.alt{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
   <div class="card mpbox">
     <h2 class="big">Sala <span class="code" id="lcode">----</span></h2>
     <a class="alt" id="inviteb" target="_blank" rel="noopener">Invitar por WhatsApp</a>
+    <p><button class="alt" id="lmic">Activar micrófono</button></p>
+    <p class="help" id="lmicst">Voz en vivo con la sala. Usa audífonos para evitar eco.</p>
+    <p class="mpst" id="ltalk"></p>
     <p class="mpst" id="lobst"></p>
     <div class="durs" id="ldurs"><button data-m="2">2 min</button><button data-m="5">5 min</button><button data-m="10">10 min</button></div>
     <p><button class="go" id="startb">Empezar</button></p>
@@ -782,6 +794,7 @@ function update(dt){
 }
 function step(dt){
   G.time+=dt;
+  if(MP.on)voTick(dt);
   G.flkT-=dt;if(G.flkT<=0){G.flk=Math.random()<.3?.3:1;G.flkT=G.flk<1?.05+Math.random()*.12:.2+Math.random()*1.4}
   for(const i of FLK)LIGHT[i]=BASEL[i]*G.flk;
   if(G.state==='play'||G.state==='dead'||(G.mp&&G.state==='pause'))update(dt);
@@ -877,7 +890,7 @@ function render(){
     if(G.state==='play'||G.state==='dead')drawFace();
     let ni=0;
     if(G.state==='play'){const sx2=innerWidth/W,sy2=innerHeight/H;for(const e of EN){if(e.hp<=0||ni>=NPOOL.length||(e.boss&&e.alert))continue;const rx=e.x-P.x,ry=e.y-P.y,dep=rx*dX+ry*dY;if(dep<.4||dep>12)continue;const sc=F/dep,sx=W/2+(-rx*dY+ry*dX)*sc;if(sx<0||sx>=W||ZB[sx|0]<dep)continue;const top=hz+.5*sc-(e.boss?1.13:.93)*sc;const el=NPOOL[ni++];if(el._t!==e.name){el._t=e.name;el.textContent=e.name;el.className='nm'+(e.boss?' boss':'')}el.style.transform=`translate(${(sx*sx2).toFixed(1)}px,${(top*sy2-3).toFixed(1)}px) translate(-50%,-100%)`;el.style.display='block'}}
-    if(G.mp&&(G.state==='play'||G.state==='dead')){const sx2=innerWidth/W,sy2=innerHeight/H;for(const k in RP){const r=RP[k];if(!r.al||ni>=NPOOL.length)continue;const rx=r.x-P.x,ry=r.y-P.y,dep=rx*dX+ry*dY;if(dep<.4||dep>14)continue;const sc=F/dep,sx=W/2+(-rx*dY+ry*dX)*sc;if(sx<0||sx>=W||ZB[sx|0]<dep)continue;const top=hz+.5*sc-.93*sc,nm=names[r.c],el=NPOOL[ni++];if(el._t!==nm){el._t=nm;el.textContent=nm;el.className='nm'}el.style.transform=`translate(${(sx*sx2).toFixed(1)}px,${(top*sy2-3).toFixed(1)}px) translate(-50%,-100%)`;el.style.display='block'}}
+    if(G.mp&&(G.state==='play'||G.state==='dead')){const sx2=innerWidth/W,sy2=innerHeight/H;for(const k in RP){const r=RP[k];if(!r.al||ni>=NPOOL.length)continue;const rx=r.x-P.x,ry=r.y-P.y,dep=rx*dX+ry*dY;if(dep<.4||dep>14)continue;const sc=F/dep,sx=W/2+(-rx*dY+ry*dX)*sc;if(sx<0||sx>=W||ZB[sx|0]<dep)continue;const top=hz+.5*sc-.93*sc,nm=names[r.c],el=NPOOL[ni++];if(el._t!==nm){el._t=nm;el.textContent=nm}const c2='nm'+(voTalking(k)?' talk':'');if(el.className!==c2)el.className=c2;el.style.transform=`translate(${(sx*sx2).toFixed(1)}px,${(top*sy2-3).toFixed(1)}px) translate(-50%,-100%)`;el.style.display='block'}}
     for(let k=ni;k<NPOOL.length;k++)if(NPOOL[k].style.display!=='none')NPOOL[k].style.display='none';
     if(G.mp){const ft=MP.feed.filter(f=>G.time-f.at<5).map(f=>f.t).join('\n');if(ft!==hud.feed){hud.feed=ft;$('feed').textContent=ft}}else if(hud.feed){hud.feed='';$('feed').textContent=''}
     const bo=EN.find(e=>e.boss),bv=bo&&bo.alert&&bo.hp>0&&G.state==='play'?Math.round(bo.hp/bo.max*100):-1;
@@ -1048,6 +1061,7 @@ function mineData(){return {c:sel,k:MP.k,d:MP.d,x:P?Math.round(P.x*100)/100:0,y:
 async function enterRoom(){
   MP.on=true;MP.players={};for(const k in RP)delete RP[k];MP.start=0;MP.round=0;MP.k=0;MP.d=0;MP.ended=false;MP.joinT=NET.now();MP.j=0;
   const mine=roomPath('players/'+MP.me);
+  await voStart();
   await NET.set(mine,mineData());NET.onDisc(mine);
   if(G.state==='mp'){G.state='lobby';show('lobby')}
   MP.unsub.push(NET.on(roomPath('meta'),'value',onMeta));
@@ -1076,13 +1090,14 @@ function onPlayer(v,k){
     r.tx=x;r.ty=y;r.a=num(v.a);r.c=chOf(v.c);r.al=al;
     const s=num(v.s);if(s>r.s){r.shootT=.15;if(G.mp)snd('shot2',r.x,r.y)}r.s=s;
     if(G.mp)soldierSprites(r.c);
+    voPeer(k);
   }
   if(G.state==='lobby')renderLobby();
 }
 function onPlayerGone(v,k){
   if(!MP.on)return;
   if(k===MP.me){const mine=roomPath('players/'+MP.me);NET.set(mine,mineData()).catch(()=>{});NET.onDisc(mine);return}
-  delete MP.players[k];delete RP[k];
+  delete MP.players[k];delete RP[k];voClose(k);
   if(k===MP.hostId){const ids=Object.keys(MP.players).sort((a,b)=>num(MP.players[a].j)-num(MP.players[b].j));if(ids[0]===MP.me)NET.update(roomPath('meta'),{host:MP.me}).catch(()=>{})}
   if(G.state==='lobby')renderLobby();
   if(G.mp&&G.state!=='lobby')addFeed(names[chOf(v&&v.c)]+' salió de la partida');
@@ -1102,7 +1117,7 @@ function renderLobby(){
   $('inviteb').href='https://wa.me/?text='+encodeURIComponent('¡Te desafío en Sol-Dados! Entra a la sala '+MP.code+': '+link);
   const ul=$('plist');ul.textContent='';
   const ids=Object.keys(MP.players).sort((a,b)=>num(MP.players[a].j)-num(MP.players[b].j));
-  for(const id of ids){const li=document.createElement('li');li.textContent=names[chOf(MP.players[id].c)];const sp=document.createElement('span');sp.textContent=[id===MP.hostId?'anfitrión':'',id===MP.me?'tú':''].filter(Boolean).join(' · ');li.appendChild(sp);ul.appendChild(li)}
+  for(const id of ids){const li=document.createElement('li');li.textContent=names[chOf(MP.players[id].c)];const sp=document.createElement('span');const pr=VO.peers[id],vz=id===MP.me?'':!pr?'':pr.state==='ok'?'voz ✓':pr.state==='falló'?'sin voz':'conectando voz…';sp.textContent=[id===MP.hostId?'anfitrión':'',id===MP.me?'tú':'',vz].filter(Boolean).join(' · ');li.appendChild(sp);ul.appendChild(li)}
   for(const b of document.querySelectorAll('#ldurs button')){b.classList.toggle('on',+b.dataset.m===MP.dur);b.disabled=!MP.host}
   $('startb').hidden=!MP.host;
   $('lobst').textContent=MP.host?(ids.length<2?'Comparte el código y espera a tus amigos (o empieza solo para probar).':ids.length+' jugadores listos · '+MP.dur+' min'):'Esperando a que el anfitrión empiece · '+MP.dur+' min';
@@ -1147,6 +1162,7 @@ function renderEnd(){
 function mpRematch(){if(!MP.host||!NET)return;NET.update(roomPath('meta'),{state:'play',start:NET.now(),round:MP.round+1,dur:MP.dur}).catch(()=>{})}
 function mpStart(){if(!MP.host||!NET)return;$('startb').disabled=true;NET.update(roomPath('meta'),{state:'play',start:NET.now(),round:MP.round+1,dur:MP.dur}).catch(()=>{}).then(()=>{$('startb').disabled=false})}
 function mpLeave(msg){
+  voStop();if(MP.on&&NET){const ib=rtcPath(MP.me);try{NET.cancelDisc(ib)}catch(e){}NET.remove(ib).catch(()=>{})}
   const was=MP.on;MP.on=false;
   for(const u of MP.unsub)try{u()}catch(e){}MP.unsub=[];
   if(was&&NET){const mine=roomPath('players/'+MP.me);try{NET.cancelDisc(mine)}catch(e){}NET.remove(mine).catch(()=>{});if(MP.host&&Object.keys(MP.players).filter(k=>k!==MP.me).length===0)NET.remove(roomPath()).catch(()=>{})}
@@ -1176,11 +1192,100 @@ $('rematch').onclick=mpRematch;
 $('mpbtn').onclick=()=>{G.mpPick=true;openSelect()};
 {const hm=/^#([A-Za-z]{4})$/.exec(location.hash);if(hm){MP.invite=hm[1].toUpperCase();$('inv').textContent='Te invitaron a la sala '+MP.invite+': toca «Multijugador en línea».';$('inv').hidden=false}}
 
+/* ======== voz entre jugadores: WebRTC directo entre teléfonos, Firebase solo para presentarlos ======== */
+const VO={mic:null,muted:false,peers:{},unsub:null,level:0,an:null,buf:null,vol:1,warned:{},t:0};
+const ICE=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},{urls:'stun:stun.cloudflare.com:3478'}];
+const rtcPath=id=>roomPath('rtc/'+id);
+function voSend(to,o){if(!NET||!MP.on)return;o.f=MP.me;NET.push(rtcPath(to),JSON.parse(JSON.stringify(o)))}
+function voPeer(k){
+  if(!window.RTCPeerConnection||!MP.on||k===MP.me)return null;
+  let pr=VO.peers[k];if(pr)return pr;
+  let pc;try{pc=new RTCPeerConnection({iceServers:ICE})}catch(e){return null}
+  pr=VO.peers[k]={k,pc,tr:null,polite:MP.me>k,making:false,ignore:false,el:null,state:'conectando',talk:-9};
+  pc.onicecandidate=e=>{if(e.candidate)voSend(k,{c:e.candidate.toJSON()})};
+  pc.onnegotiationneeded=async()=>{try{pr.making=true;await pc.setLocalDescription();voSend(k,{d:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}})}catch(e){}finally{pr.making=false}};
+  pc.ontrack=e=>{
+    if(!pr.tr)pr.tr=e.transceiver;voAttachMic(pr);
+    let el=pr.el;if(!el){el=pr.el=document.createElement('audio');el.autoplay=true;el.setAttribute('playsinline','');el.hidden=true;document.body.appendChild(el)}
+    el.srcObject=(e.streams&&e.streams[0])||new MediaStream([e.track]);el.volume=VO.vol;const p=el.play();if(p&&p.catch)p.catch(()=>{});
+  };
+  pc.onconnectionstatechange=()=>{
+    const s=pc.connectionState;pr.state=s==='connected'?'ok':s==='failed'?'falló':s==='disconnected'?'reconectando':pr.state;
+    if(s==='failed'&&!VO.warned[k]){VO.warned[k]=1;addFeed('Sin voz con '+nameOf(k)+': la red no lo permite')}
+    if(G.state==='lobby')renderLobby();
+  };
+  if(MP.me<k){pr.tr=pc.addTransceiver('audio',{direction:'sendrecv'});voAttachMic(pr)}
+  return pr;
+}
+function voAttachMic(pr){
+  if(!pr||!pr.tr)return;const t=VO.mic&&VO.mic.getAudioTracks()[0];if(!t)return;
+  if(pr.tr.sender.track!==t){pr.tr.sender.replaceTrack(t).catch(()=>{});try{const p=pr.tr.sender.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];p.encodings[0].maxBitrate=24000;pr.tr.sender.setParameters(p).catch(()=>{})}catch(e){}}
+  if(pr.tr.direction!=='sendrecv')try{pr.tr.direction='sendrecv'}catch(e){}
+}
+async function voSignal(v){
+  if(!v||!v.f||v.f===MP.me)return;const pr=voPeer(String(v.f));if(!pr)return;const pc=pr.pc;
+  try{
+    if(v.d&&v.d.type&&v.d.sdp){
+      const collision=v.d.type==='offer'&&(pr.making||pc.signalingState!=='stable');
+      pr.ignore=!pr.polite&&collision;if(pr.ignore)return;
+      await pc.setRemoteDescription({type:v.d.type,sdp:v.d.sdp});
+      if(v.d.type==='offer'){await pc.setLocalDescription();voSend(pr.k,{d:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}})}
+    }else if(v.c){try{await pc.addIceCandidate(v.c)}catch(e){if(!pr.ignore)throw e}}
+  }catch(e){}
+}
+async function voStart(){
+  voStop(true);
+  const inbox=rtcPath(MP.me);
+  try{await NET.remove(inbox)}catch(e){}
+  NET.onDisc(inbox);
+  VO.unsub=NET.on(inbox,'child_added',(v,key)=>{const r=NET.remove(inbox+'/'+key);if(r&&r.catch)r.catch(()=>{});voSignal(v)});
+}
+function voClose(k){const pr=VO.peers[k];if(!pr)return;try{pr.pc.close()}catch(e){}if(pr.el){pr.el.srcObject=null;pr.el.remove()}delete VO.peers[k]}
+function voStop(keepMic){
+  if(VO.unsub){try{VO.unsub()}catch(e){}VO.unsub=null}
+  for(const k in VO.peers)voClose(k);VO.warned={};
+  if(!keepMic&&VO.mic){for(const t of VO.mic.getTracks())t.stop();VO.mic=null;VO.an=null;VO.muted=false}
+  VO.level=0;VO.ttxt='';$('talk').textContent='';$('ltalk').textContent='';voUI();
+}
+async function voMic(){
+  if(!MP.on)return;
+  if(!VO.mic){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Este navegador no permite usar el micrófono');return}
+    try{VO.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})}
+    catch(e){toast('Sin permiso de micrófono: igual puedes escuchar a los demás');$('lmicst').textContent='Sin permiso de micrófono: igual escuchas a los demás.';return}
+    VO.muted=false;audioInit();
+    try{if(AC){const src=AC.createMediaStreamSource(VO.mic);VO.an=AC.createAnalyser();VO.an.fftSize=512;VO.buf=new Uint8Array(VO.an.fftSize);src.connect(VO.an)}}catch(e){VO.an=null}
+    for(const k in VO.peers)voAttachMic(VO.peers[k]);
+  }else{VO.muted=!VO.muted;for(const t of VO.mic.getAudioTracks())t.enabled=!VO.muted}
+  voUI();if(G.state==='lobby')renderLobby();
+}
+const voTalking=k=>{const pr=VO.peers[k];return !!pr&&G.time-pr.talk<.45};
+const meTalking=()=>!!VO.mic&&!VO.muted&&VO.level>.03;
+/* iPhone puede bloquear el audio hasta que se toca la pantalla: reintenta al tocar */
+addEventListener('pointerdown',()=>{for(const k in VO.peers){const el=VO.peers[k].el;if(el&&el.paused&&el.srcObject){const p=el.play();if(p&&p.catch)p.catch(()=>{})}}},{capture:true,passive:true});
+function voTick(dt){
+  VO.t+=dt;if(VO.t<.15)return;VO.t=0;
+  if(VO.an&&VO.mic&&!VO.muted){VO.an.getByteTimeDomainData(VO.buf);let s=0;for(let i=0;i<VO.buf.length;i++){const v=(VO.buf[i]-128)/128;s+=v*v}VO.level=Math.sqrt(s/VO.buf.length)}else VO.level=0;
+  for(const k in VO.peers){const pr=VO.peers[k];if(!pr.tr)continue;try{const ss=pr.tr.receiver.getSynchronizationSources?pr.tr.receiver.getSynchronizationSources():[];if(ss.length&&(ss[0].audioLevel||0)>.02)pr.talk=G.time}catch(e){}}
+  const who=Object.keys(VO.peers).filter(voTalking).map(k=>nameOf(k));if(meTalking())who.unshift('tú');
+  const txt=who.length?'Hablando: '+who.join(', '):'';if(txt!==VO.ttxt){VO.ttxt=txt;$('talk').textContent=txt;$('ltalk').textContent=txt}
+  voUI();
+}
+function voUI(){
+  const b=$('mic'),st=!VO.mic?'off':VO.muted?'muted':'on',tk=meTalking();
+  const cls=st+(tk?' talk':'');if(b.className!==cls){b.className=cls;b.setAttribute('aria-label',st==='off'?'Activar micrófono':st==='muted'?'Activar sonido del micrófono':'Silenciar micrófono')}
+  const lb=$('lmic'),lt=st==='off'?'Activar micrófono':st==='muted'?'Micrófono silenciado · toca para hablar':'Micrófono activo · toca para silenciar';if(lb.textContent!==lt)lb.textContent=lt;
+}
+function voVolume(v){VO.vol=v;for(const k in VO.peers){const el=VO.peers[k].el;if(el)el.volume=v}try{localStorage.setItem('soldados.vvol',String(v))}catch(e){}}
+$('mic').addEventListener('pointerdown',e=>e.stopPropagation());$('mic').onclick=voMic;
+$('lmic').onclick=voMic;
+{const vv=$('vvol');try{const s=parseFloat(localStorage.getItem('soldados.vvol'));if(s>=0&&s<=1){vv.value=s;VO.vol=s}}catch(e){}vv.oninput=()=>voVolume(+vv.value)}
+
 /* ---------- bucle ---------- */
 let last=performance.now();
 function frame(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;step(dt);render();if(G.state==='select')drawBig();requestAnimationFrame(frame)}
 parse();resize();show('title');requestAnimationFrame(frame);
-window.__soldados={MP,RP,get NET(){return NET},get MUS(){return MUS},get MUSG(){return MUSG},get sel(){return sel},G,get P(){return P},get EN(){return EN},get DL(){return DL},K,IN};
+window.__soldados={MP,RP,VO,get NET(){return NET},get MUS(){return MUS},get MUSG(){return MUSG},get sel(){return sel},G,get P(){return P},get EN(){return EN},get DL(){return DL},K,IN};
 }
 </script>
 <script>
