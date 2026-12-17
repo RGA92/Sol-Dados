@@ -570,7 +570,7 @@ function parse(){
 }
 
 /* ---------- estado ---------- */
-const G={state:'title',time:0,fl:0,flash:0,hurt:0,pick:0,wcd:0,wt:9,bob:0,mv:0,flowCell:-1,lastGrowl:-9,deadT:0,endShown:0,sens:.0055,muted:false,mode:'team',flk:1,flkT:0,locked:false};
+const G={state:'title',time:0,fl:0,flash:0,hurt:0,pick:0,wcd:0,wt:9,bob:0,mv:0,flowCell:-1,lastGrowl:-9,deadT:0,endShown:0,sens:.0055,muted:false,mode:'team',mp:false,mpPick:false,flk:1,flkT:0,locked:false};
 const TCAM={x:12.7,y:5.5,a:0};
 let P=null;
 const K={},IN={sx:0,sy:0,stick:null,ox:0,oy:0,look:null,lx:0,fire:null,fx:0,turn:0,mfire:0};
@@ -971,6 +971,7 @@ const randCode=()=>{let s='';for(let i=0;i<4;i++)s+=CODECH[Math.random()*CODECH.
 const roomPath=s=>'salas/'+MP.code+(s?'/'+s:'');
 function nameOf(id){if(id===MP.me)return names[sel];const p=MP.players[id];return p?names[chOf(p.c)]:'alguien'}
 function mpStatus(t){$('mpst').textContent=t||''}
+function netErr(e,what){const m=String(e&&(e.code||e.message)||e||'');if(/permission/i.test(m))return what+': Firebase rechazó el acceso. Revisa que las reglas estén publicadas.';if(/offline|network|timeout|failed to fetch/i.test(m))return what+': no hay conexión con Firebase. Revisa tu internet.';return what+' ('+m.slice(0,80)+')'}
 // Simulador local (?mock): imita la base de datos entre pestañas del mismo navegador, para probar sin Firebase.
 function mockNet(){
   const ch=new BroadcastChannel('soldados-mock'),tree={},LS=[],disc=new Set();
@@ -986,7 +987,8 @@ function mockNet(){
     l.kids=now};
   let q=false;const fire=()=>{if(q)return;q=true;queueMicrotask(()=>{q=false;for(const l of LS.slice())check(l)})};
   const apply=m=>{if(m.op==='set')setAt(m.p,m.v);else if(m.op==='update'){for(const k in m.v)setAt(m.p+'/'+k,m.v[k])}else if(m.op==='remove')setAt(m.p,null);fire()};
-  const send=(op,p,v)=>{const m={op,p,v:res(v)};apply(m);ch.postMessage(m);return Promise.resolve()};
+  const bad=(v,path)=>{if(v===undefined)throw new Error('set failed: value argument contains undefined in property '+path);if(v&&typeof v==='object'&&!(v['.sv']))for(const k in v)bad(v[k],path+'.'+k)};
+  const send=(op,p,v)=>{if(op!=='remove')bad(v,p);const m={op,p,v:res(v)};apply(m);ch.postMessage(m);return Promise.resolve()};
   ch.onmessage=e=>{const m=e.data;if(m.op==='hello'){ch.postMessage({op:'tree',v:JSON.parse(JSON.stringify(tree))});return}if(m.op==='tree'){if(!Object.keys(tree).length&&m.v){Object.assign(tree,m.v);fire()}return}apply(m)};
   ch.postMessage({op:'hello'});
   addEventListener('pagehide',()=>{for(const p of disc)send('remove',p)});
@@ -1032,7 +1034,7 @@ async function mpCreate(){
     MP.code=code;MP.host=true;MP.hostId=MP.me;
     await NET.set('salas/'+code+'/meta',{host:MP.me,dur:MP.dur,state:'lobby',start:0,round:0,t:NET.TS});
     await enterRoom()}
-  catch(e){mpStatus('No se pudo crear la sala. Revisa las reglas de Firebase.')}
+  catch(e){mpStatus(netErr(e,'No se pudo crear la sala'))}
 }
 async function mpJoin(code){
   code=String(code||'').toUpperCase().replace(/[^A-Z]/g,'');if(code.length!==4){mpStatus('El código tiene 4 letras');return}
@@ -1040,9 +1042,9 @@ async function mpJoin(code){
   try{const meta=await NET.get('salas/'+code+'/meta');if(!meta){mpStatus('No existe la sala '+code);return}
     const ps=(await NET.get('salas/'+code+'/players'))||{};if(Object.keys(ps).length>=6){mpStatus('La sala está llena (máximo 6)');return}
     MP.code=code;MP.host=false;await enterRoom()}
-  catch(e){mpStatus('No se pudo entrar a la sala. Revisa tu internet.')}
+  catch(e){mpStatus(netErr(e,'No se pudo entrar a la sala'))}
 }
-function mineData(){return {c:sel,k:MP.k,d:MP.d,x:P?Math.round(P.x*100)/100:0,y:P?Math.round(P.y*100)/100:0,a:0,al:G.mp&&G.state!=='dead',s:MP.shots,j:MP.j||NET.TS}}
+function mineData(){return {c:sel,k:MP.k,d:MP.d,x:P?Math.round(P.x*100)/100:0,y:P?Math.round(P.y*100)/100:0,a:0,al:!!(G.mp&&G.state!=='dead'),s:MP.shots|0,j:MP.j||NET.TS}}
 async function enterRoom(){
   MP.on=true;MP.players={};for(const k in RP)delete RP[k];MP.start=0;MP.round=0;MP.k=0;MP.d=0;MP.ended=false;MP.joinT=NET.now();MP.j=0;
   const mine=roomPath('players/'+MP.me);
